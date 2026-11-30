@@ -58,7 +58,7 @@ var key=await dk(code,ub(e.s)),raw=await de(key,e.w),ks={},pg={},mkb=null;cfg=nu
 if(raw.length===32)ks.f=raw;else{var o=JSON.parse(T.decode(raw));for(var n in o)if(n!=="g"&&n!=="mk")ks[n]=ub(o[n]);cfg=o.g||null;mkb=o.mk||null}
 kk={};for(var n in ks){kk[n]=await ck(ks[n]);if(d.c[n])pg[n]=T.decode(await de(kk[n],d.c[n]))}
 await loadQA();await loadAux();bcfg=null;if(d.bt){for(var bn in kk){if(d.bt[bn]&&!bcfg){try{bcfg=JSON.parse(T.decode(await de(kk[bn],d.bt[bn])))}catch(e){}}}}
-phot={};photF={};if(kk.c&&d.p)phot=JSON.parse(T.decode(await de(kk.c,d.p)));if(kk.f&&d.q)photF=JSON.parse(T.decode(await de(kk.f,d.q)));
+phot={};photF={};if(kk.c&&d.p)phot=await resolvePh(JSON.parse(T.decode(await de(kk.c,d.p))),kk.c);if(kk.f&&d.q)photF=await resolvePh(JSON.parse(T.decode(await de(kk.f,d.q))),kk.f);
 if(id==="PROF"){isP=true;kb=ks;pk=key;meta=await mt(d);cfg=meta.__g||null;if(meta.__mk)mkk=await ck(ub(meta.__mk))}
 else if(mkb&&d.ma){try{mkk=await ck(ub(mkb));meta=JSON.parse(T.decode(await de(mkk,d.ma)));isM=true;kb=ks}catch(x){isM=false;mkk=null}}
 ed=isP||!!cfg;
@@ -72,18 +72,40 @@ var r=document.createElement("div"),a=document.createElement("b"),w=document.cre
 a.textContent=new Date(e.t).toLocaleString("fr-FR")+" · "+(e.u==="PROF"?"Toi":(meta[e.u]&&meta[e.u].n)||e.u);w.textContent=e.a;w.style.cssText="display:block;white-space:pre-wrap;margin-top:4px;font-size:14px";r.appendChild(a);r.appendChild(w);o.appendChild(r)}
 if(!n)o.textContent="Journal illisible (jeton changé avant la mise à jour du journal)."}
 function gfetch(u,o,n){n=n||0;return fetch(u,o).catch(function(e){if(n<3)return new Promise(function(ok){setTimeout(ok,1200*(n+1))}).then(function(){return gfetch(u,o,n+1)});throw new Error("impossible de joindre GitHub (réseau). Essaie en 4G ou sur un autre Wi-Fi (les Wi-Fi d’entreprise et les bloqueurs de pub bloquent parfois GitHub), puis retouche 💾 Enregistrer : tes modifications sont toujours à l’écran.")})}
+var PHC={};
+async function hname(s){var b=new Uint8Array(await crypto.subtle.digest("SHA-256",E.encode("ssiap-ph|"+s)));return Array.prototype.map.call(b.slice(0,16),function(x){return ("0"+x.toString(16)).slice(-2)}).join("")}
+function repoOR(){if(cfg&&cfg.r)return cfg.r;try{var o=location.hostname.split(".")[0],r=location.pathname.split("/").filter(Boolean)[0];if(/github\.io$/.test(location.hostname)&&r&&!/\./.test(r))return o+"/"+r}catch(e){}return null}
+async function getPh(name){var u=["ph/"+name+".txt"],rr=repoOR();if(rr)u.push("https://raw.githubusercontent.com/"+rr+"/main/ph/"+name+".txt?t="+Date.now());
+for(var i=0;i<u.length;i++){try{var r=await fetch(u[i]);if(r.ok)return (await r.text()).trim()}catch(e){}}
+if(cfg){var a=await fetch(GH+"/repos/"+cfg.r+"/contents/ph/"+name+".txt?t="+Date.now(),{headers:{Authorization:"Bearer "+cfg.t,Accept:"application/vnd.github.raw+json"},cache:"no-store"});if(a.ok)return (await a.text()).trim()}
+throw new Error("photo introuvable : "+name)}
+async function resolvePh(map,key){var todo=[];for(var n in map)(map[n]||[]).forEach(function(s,i){if(typeof s==="string"&&s.charAt(0)==="@")todo.push([n,i,s.slice(1)])});
+var q=todo.slice(),bad=0;async function w(){while(q.length){var t=q.shift();try{if(!PHC[t[2]])PHC[t[2]]=T.decode(await de(key,await getPh(t[2])));map[t[0]][t[1]]=PHC[t[2]]}catch(e){bad++;map[t[0]][t[1]]=""}}}
+await Promise.all([w(),w(),w(),w(),w(),w()]);for(var n2 in map)map[n2]=(map[n2]||[]).filter(Boolean);return map}
+async function shardMap(map,key,files){var out={};for(var n in map){out[n]=[];for(var i=0;i<(map[n]||[]).length;i++){var s=map[n][i];
+if(typeof s==="string"&&s.length>1500&&s.charAt(0)!=="@"){var nm=await hname(s);PHC[nm]=s;files["ph/"+nm+".txt"]=function(s0){return async function(){return await en(key,E.encode(s0))}}(s);out[n].push("@"+nm)}else out[n].push(s)}}return out}
+async function shardAll(c,files){var F=[["c","p"],["f","q"]];for(var i=0;i<F.length;i++){var lv=F[i][0],fd=F[i][1];if(!kk[lv]||!c[fd])continue;var m;try{m=JSON.parse(T.decode(await de(kk[lv],c[fd])))}catch(e){continue}
+var inl=false;for(var n in m)(m[n]||[]).forEach(function(s){if(typeof s==="string"&&s.length>1500&&s.charAt(0)!=="@")inl=true});if(!inl)continue;c[fd]=await en(kk[lv],E.encode(JSON.stringify(await shardMap(m,kk[lv],files))))}}
+function prog(t){try{var e=document.getElementById("st");if(e&&t)e.textContent=t}catch(x){}}
 async function commit(fn,label){
 if(!cfg)throw new Error("GitHub non connecté");if(navigator.onLine===false)throw new Error("pas de connexion Internet. Tes modifications sont toujours à l’écran : reconnecte-toi puis touche 💾 Enregistrer.");
-var u=GH+"/repos/"+cfg.r+"/contents/data.json",h={Authorization:"Bearer "+cfg.t,Accept:"application/vnd.github+json"};
-var m=await gfetch(u+"?t="+Date.now(),{headers:h,cache:"no-store"});if(!m.ok)throw new Error("GitHub "+m.status+(m.status===401?" (jeton refusé)":m.status===404?" (dépôt ou jeton incorrect)":""));
-var sha=(await m.json()).sha;
-var r=await gfetch(u+"?t="+Date.now(),{headers:{Authorization:"Bearer "+cfg.t,Accept:"application/vnd.github.raw+json"},cache:"no-store"});if(!r.ok)throw new Error("GitHub "+r.status);
-var c=await r.json(),out=await fn(c);if(label)await addLog(c,typeof label==="function"?label(out):label);c.v=Date.now();
-var p=await gfetch(u,{method:"PUT",headers:h,body:JSON.stringify({message:"Mise à jour du site",content:btoa(JSON.stringify(c)),sha:sha})});
-if(!p.ok)throw new Error("GitHub "+p.status+(p.status===409?" (conflit, réessaie)":""));
-var vr=await gfetch(u+"?t="+Date.now(),{headers:{Authorization:"Bearer "+cfg.t,Accept:"application/vnd.github.raw+json"},cache:"no-store"});
-if(!vr.ok||(await vr.json()).v!==c.v)throw new Error("enregistrement non confirmé par GitHub, réessaie");
+var R=GH+"/repos/"+cfg.r,H={Authorization:"Bearer "+cfg.t,Accept:"application/vnd.github+json"};
+async function api(p,o){o=o||{};o.headers=Object.assign({},H,o.headers||{});o.cache="no-store";var r=await gfetch(R+p+(p.indexOf("?")<0?"?":"&")+"t="+Date.now(),o);if(!r.ok){var x="";try{x=(await r.json()).message||""}catch(e){}var er=new Error("GitHub "+r.status+(r.status===401?" (jeton refusé)":r.status===403?" (le jeton n’a pas le droit Contents en écriture)":r.status===404?" (dépôt ou jeton incorrect)":"")+(x?" : "+x:""));er.st=r.status;throw er}return r}
+for(var att=0;att<3;att++){
+var ref=await (await api("/git/ref/heads/main")).json(),head=ref.object.sha;
+var r=await api("/contents/data.json?ref="+head,{headers:{Accept:"application/vnd.github.raw+json"}});
+var c=await r.json(),out=await fn(c);if(label)await addLog(c,typeof label==="function"?label(out):label);
+var files={};await shardAll(c,files);c.v=Date.now();
+var have={};try{var ls=await api("/contents/ph?ref="+head);(await ls.json()).forEach(function(f){have["ph/"+f.name]=1})}catch(e){if(e.st!==404)throw e}
+var tree=[],names=Object.keys(files).filter(function(p){return !have[p]}),done=0;
+for(var i=0;i<names.length;i++){prog("Envoi des photos : "+(i+1)+" / "+names.length+"…");var b=await (await api("/git/blobs",{method:"POST",body:JSON.stringify({content:await files[names[i]](),encoding:"utf-8"})})).json();tree.push({path:names[i],mode:"100644",type:"blob",sha:b.sha})}
+prog("Enregistrement…");var bd=await (await api("/git/blobs",{method:"POST",body:JSON.stringify({content:JSON.stringify(c),encoding:"utf-8"})})).json();tree.push({path:"data.json",mode:"100644",type:"blob",sha:bd.sha});
+var hc=await (await api("/git/commits/"+head)).json();
+var nt=await (await api("/git/trees",{method:"POST",body:JSON.stringify({base_tree:hc.tree.sha,tree:tree})})).json();
+var cm=await (await api("/git/commits",{method:"POST",body:JSON.stringify({message:"Mise à jour du site",tree:nt.sha,parents:[head]})})).json();
+try{await api("/git/refs/heads/main",{method:"PATCH",body:JSON.stringify({sha:cm.sha,force:false})})}catch(e){if(e.st===422&&att<2)continue;throw e}
 d=c;return out}
+throw new Error("conflit avec une autre modification, réessaie")}
 async function fresh(){if(!cfg)return false;try{var r=await fetch(GH+"/repos/"+cfg.r+"/contents/data.json?t="+Date.now(),{headers:{Authorization:"Bearer "+cfg.t,Accept:"application/vnd.github.raw+json"},cache:"no-store"});if(!r.ok)return false;var j=await r.json();if((j.v||0)>(d.v||0)){d=j;return true}}catch(e){}return false}
 function repMain(h,m){var a=h.indexOf("<main>"),b=h.lastIndexOf("</main>");if(a<0||b<0)throw new Error("page sans <main>");return h.slice(0,a+6)+m+h.slice(b)}
 function repNav(h,n){var a=h.indexOf("<nav"),b=h.indexOf("</nav>",a);if(a<0||b<0)throw new Error("page sans <nav>");var e=h.indexOf(">",a)+1;return h.slice(0,e)+n+h.slice(b)}
