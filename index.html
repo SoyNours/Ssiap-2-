@@ -76,7 +76,7 @@ var r=document.createElement("div"),a=document.createElement("b"),w=document.cre
 a.textContent=new Date(e.t).toLocaleString("fr-FR")+" · "+(e.u==="PROF"?"Toi":(meta[e.u]&&meta[e.u].n)||e.u);w.textContent=e.a;w.style.cssText="display:block;white-space:pre-wrap;margin-top:4px;font-size:14px";r.appendChild(a);r.appendChild(w);o.appendChild(r)}
 if(!n)o.textContent="Journal illisible (jeton changé avant la mise à jour du journal)."}
 function gfetch(u,o,n){n=n||0;return fetch(u,o).catch(function(e){if(n<3)return new Promise(function(ok){setTimeout(ok,1200*(n+1))}).then(function(){return gfetch(u,o,n+1)});throw new Error("impossible de joindre GitHub (réseau). Essaie en 4G ou sur un autre Wi-Fi (les Wi-Fi d’entreprise et les bloqueurs de pub bloquent parfois GitHub), puis retouche 💾 Enregistrer : tes modifications sont toujours à l’écran.")})}
-var PHC={};
+var PHC={},RV=new Map();
 async function hname(s){var b=new Uint8Array(await crypto.subtle.digest("SHA-256",E.encode("ssiap-ph|"+s)));return Array.prototype.map.call(b.slice(0,16),function(x){return ("0"+x.toString(16)).slice(-2)}).join("")}
 function repoOR(){if(cfg&&cfg.r)return cfg.r;try{var o=location.hostname.split(".")[0],r=location.pathname.split("/").filter(Boolean)[0];if(/github\.io$/.test(location.hostname)&&r&&!/\./.test(r))return o+"/"+r}catch(e){}return null}
 async function getPh(name){var u=["ph/"+name+".txt"],rr=repoOR();if(rr)u.push("https://raw.githubusercontent.com/"+rr+"/main/ph/"+name+".txt?t="+Date.now());
@@ -84,27 +84,30 @@ for(var i=0;i<u.length;i++){try{var r=await fetch(u[i]);if(r.ok)return (await r.
 if(cfg){var a=await fetch(GH+"/repos/"+cfg.r+"/contents/ph/"+name+".txt?t="+Date.now(),{headers:{Authorization:"Bearer "+cfg.t,Accept:"application/vnd.github.raw+json"},cache:"no-store"});if(a.ok)return (await a.text()).trim()}
 throw new Error("photo introuvable : "+name)}
 async function resolvePh(map,key){var todo=[];for(var n in map)(map[n]||[]).forEach(function(s,i){if(typeof s==="string"&&s.charAt(0)==="@")todo.push([n,i,s.slice(1)])});
-var q=todo.slice(),bad=0;async function w(){while(q.length){var t=q.shift();try{if(!PHC[t[2]])PHC[t[2]]=T.decode(await de(key,await getPh(t[2])));map[t[0]][t[1]]=PHC[t[2]]}catch(e){bad++;map[t[0]][t[1]]=""}}}
+var q=todo.slice(),bad=0;async function w(){while(q.length){var t=q.shift();try{if(!PHC[t[2]])PHC[t[2]]=T.decode(await de(key,await getPh(t[2])));RV.set(PHC[t[2]],t[2]);map[t[0]][t[1]]=PHC[t[2]]}catch(e){bad++;map[t[0]][t[1]]=""}}}
 await Promise.all([w(),w(),w(),w(),w(),w()]);for(var n2 in map)map[n2]=(map[n2]||[]).filter(Boolean);return map}
 async function shardMap(map,key,files){var out={};for(var n in map){out[n]=[];for(var i=0;i<(map[n]||[]).length;i++){var s=map[n][i];
-if(typeof s==="string"&&s.length>1500&&s.charAt(0)!=="@"){var nm=await hname(s);PHC[nm]=s;files["ph/"+nm+".txt"]=function(s0){return async function(){return await en(key,E.encode(s0))}}(s);out[n].push("@"+nm)}else out[n].push(s)}}return out}
+if(typeof s==="string"&&s.length>1500&&s.charAt(0)!=="@"){var nm=RV.get(s);if(!nm){nm=await hname(s);PHC[nm]=s;RV.set(s,nm);files["ph/"+nm+".txt"]=function(s0){return async function(){return await en(key,E.encode(s0))}}(s)}out[n].push("@"+nm)}else out[n].push(s)}}return out}
 async function shardAll(c,files){var F=[["c","p"],["f","q"],["c","csp"]];for(var i=0;i<F.length;i++){var lv=F[i][0],fd=F[i][1];if(!kk[lv]||!c[fd])continue;var m;try{m=JSON.parse(T.decode(await de(kk[lv],c[fd])))}catch(e){continue}
 var inl=false;for(var n in m)(m[n]||[]).forEach(function(s){if(typeof s==="string"&&s.length>1500&&s.charAt(0)!=="@")inl=true});if(!inl)continue;c[fd]=await en(kk[lv],E.encode(JSON.stringify(await shardMap(m,kk[lv],files))))}}
 function prog(t){try{var e=document.getElementById("st");if(e&&t)e.textContent=t}catch(x){}}
-async function commit(fn,label){
+async function commit(fn,label,extra){
 if(!cfg)throw new Error("GitHub non connecté");if(navigator.onLine===false)throw new Error("pas de connexion Internet. Tes modifications sont toujours à l’écran : reconnecte-toi puis touche 💾 Enregistrer.");
 var R=GH+"/repos/"+cfg.r,H={Authorization:"Bearer "+cfg.t,Accept:"application/vnd.github+json"};
 async function api(p,o){o=o||{};o.headers=Object.assign({},H,o.headers||{});o.cache="no-store";var r=await gfetch(R+p+(p.indexOf("?")<0?"?":"&")+"t="+Date.now(),o);if(!r.ok){var x="";try{x=(await r.json()).message||""}catch(e){}var er=new Error("GitHub "+r.status+(r.status===401?" (jeton refusé)":r.status===403?" (le jeton n’a pas le droit Contents en écriture)":r.status===404?" (dépôt ou jeton incorrect)":"")+(x?" : "+x:""));er.st=r.status;throw er}return r}
 for(var att=0;att<3;att++){
-var ref=await (await api("/git/ref/heads/main")).json(),head=ref.object.sha;
-var r=await api("/contents/data.json?ref="+head,{headers:{Accept:"application/vnd.github.raw+json"}});
-var c=await r.json(),out=await fn(c);if(label)await addLog(c,typeof label==="function"?label(out):label);
-var files={};await shardAll(c,files);c.v=Date.now();
-var have={};try{var ls=await api("/contents/ph?ref="+head);(await ls.json()).forEach(function(f){have["ph/"+f.name]=1})}catch(e){if(e.st!==404)throw e}
-var tree=[],names=Object.keys(files).filter(function(p){return !have[p]}),done=0;
-for(var i=0;i<names.length;i++){prog("Envoi des photos : "+(i+1)+" / "+names.length+"…");var b=await (await api("/git/blobs",{method:"POST",body:JSON.stringify({content:await files[names[i]](),encoding:"utf-8"})})).json();tree.push({path:names[i],mode:"100644",type:"blob",sha:b.sha})}
-prog("Enregistrement…");var bd=await (await api("/git/blobs",{method:"POST",body:JSON.stringify({content:JSON.stringify(c),encoding:"utf-8"})})).json();tree.push({path:"data.json",mode:"100644",type:"blob",sha:bd.sha});
-var hc=await (await api("/git/commits/"+head)).json();
+prog("Connexion à GitHub…");var ref=await (await api("/git/ref/heads/main")).json(),head=ref.object.sha;
+var two=await Promise.all([api("/contents/data.json?ref="+head,{headers:{Accept:"application/vnd.github.raw+json"}}).then(function(r){return r.json()}),api("/git/commits/"+head).then(function(r){return r.json()})]);
+var c=two[0],hc=two[1],out=await fn(c);if(label)await addLog(c,typeof label==="function"?label(out):label);
+var files=Object.assign({},extra||{});await shardAll(c,files);c.v=Date.now();
+var have={},names=Object.keys(files);
+if(names.length){try{var ls=await api("/contents/ph?ref="+head);(await ls.json()).forEach(function(f){have["ph/"+f.name]=1})}catch(e){if(e.st!==404)throw e}names=names.filter(function(p){return !have[p]})}
+var tree=[],done=0,q=names.slice();
+async function up(){while(q.length){var nm=q.shift();var b=await (await api("/git/blobs",{method:"POST",body:JSON.stringify({content:await files[nm](),encoding:"utf-8"})})).json();tree.push({path:nm,mode:"100644",type:"blob",sha:b.sha});done++;prog("Envoi des photos : "+done+" / "+names.length+"…")}}
+prog(names.length?"Envoi des photos : 0 / "+names.length+"…":"Enregistrement…");
+var bdp=api("/git/blobs",{method:"POST",body:JSON.stringify({content:JSON.stringify(c),encoding:"utf-8"})}).then(function(r){return r.json()});
+await Promise.all([up(),up(),up(),up()]);var bd=await bdp;tree.push({path:"data.json",mode:"100644",type:"blob",sha:bd.sha});
+prog("Enregistrement…");
 var nt=await (await api("/git/trees",{method:"POST",body:JSON.stringify({base_tree:hc.tree.sha,tree:tree})})).json();
 var cm=await (await api("/git/commits",{method:"POST",body:JSON.stringify({message:"Mise à jour du site",tree:nt.sha,parents:[head]})})).json();
 try{await api("/git/refs/heads/main",{method:"PATCH",body:JSON.stringify({sha:cm.sha,force:false})})}catch(e){if(e.st===422&&att<2)continue;throw e}
@@ -156,8 +159,8 @@ var seen={},U=[];L.forEach(function(z){if(!seen[z]){seen[z]=1;U.push(z)}});
 var T=U.length>15?U.slice(0,15).concat(["… et "+(U.length-15)+" autre(s) changement(s)"]):U;
 return (k==="c"?"Cap 3000":"Formation")+" :\n"+(T.length?T.join("\n"):"enregistré sans changement")}
 async function saveP(k,mainHtml,P,navHtml){
-var nh=repMain(pages[k],mainHtml);if(navHtml!=null)nh=repNav(nh,navHtml);
-await commit(async function(c){c.c[k]=await en(kk[k],E.encode(nh));if(k==="c")c.p=await en(kk.c,E.encode(JSON.stringify(P)));if(k==="f")c.q=await en(kk.f,E.encode(JSON.stringify(P)))},summ(k,pages[k],nh,k==="c"?phot:photF,P));
+var nh=repMain(pages[k],mainHtml);if(navHtml!=null)nh=repNav(nh,navHtml);prog("Préparation…");var xf={},Pr=await shardMap(P,kk[k],xf),Pe=await en(kk[k],E.encode(JSON.stringify(Pr))),Ce=await en(kk[k],E.encode(nh)),lb=summ(k,pages[k],nh,k==="c"?phot:photF,P);
+await commit(async function(c){c.c[k]=Ce;if(k==="c")c.p=Pe;if(k==="f")c.q=Pe},lb,xf);
 pages[k]=nh;idx=null;if(k==="c")phot=P;else photF=P;
 return "✔ Enregistré : sauvegardé sur GitHub (élèves : visible dans 1 à 2 minutes)"}
 var lvSha=null;async function live(){if(!cfg)return null;try{var cm=await fetch(GH+"/repos/"+cfg.r+"/commits?path=data.json&per_page=1&t="+Date.now(),{headers:{Authorization:"Bearer "+cfg.t,Accept:"application/vnd.github+json"},cache:"no-store"});if(!cm.ok)return null;var cj=await cm.json(),sh=cj&&cj[0]&&cj[0].sha;if(!sh)return null;if(sh===lvSha)return null;lvSha=sh;var r=await fetch(GH+"/repos/"+cfg.r+"/contents/data.json?t="+Date.now(),{headers:{Authorization:"Bearer "+cfg.t,Accept:"application/vnd.github.raw+json"},cache:"no-store"});if(!r.ok)return null;var j=await r.json();if(!j.v||j.v<=(d.v||0))return null;
