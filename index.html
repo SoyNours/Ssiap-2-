@@ -326,14 +326,15 @@ sv.onclick=function(){var nn=fN.value.trim();if(!nn){er.textContent="Écris le n
 if(isNew){sh.remove();sxSave({add:1},{id:"a"+Date.now().toString(36),n:nn,l:o.l||D.n,p:o.p,g:g,h:h,t:t},"« "+nn+" » ajoutée");return}
 var ch={},g0=I0&&I0.g?I0.g.join(", "):"",h0=I0&&I0.h?JSON.stringify(I0.h):"[]",t0=I0&&I0.t||"";if(nn!==o.n)ch.n=nn;if(g.join(", ")!==g0)ch.g=g;if(JSON.stringify(h)!==h0)ch.h=h;if(t!==t0)ch.t=t;
 if(!Object.keys(ch).length){sh.remove();return}sh.remove();sxSave(o.tg,ch,ch.n?"« "+o.n+" » → « "+nn+" »":"fiche de « "+o.n+" » modifiée")};
+if(!isNew&&o.pp){var an=el("button",null,"➕ Non, ajouter une nouvelle boutique ici",bx);an.type="button";an.style.flex="1 1 100%";an.onclick=function(){sh.remove();sxSheet({p:o.pp})}}
 if(!isNew){var mv=el("button",null,"✋ Déplacer",bx);mv.type="button";mv.onclick=function(){sh.remove();if(o.li!=null&&o.li!==LI){LI=o.li;lvS.value=LI;build()}if(!sxM){sxM=true;w("sx").classList.add("on")}sxMv={tg:o.tg,n:o.n};sxHint("📍 Touche le nouvel emplacement de « "+o.n+" » sur le plan.")};
 var dl=el("button","dg","🗑 Supprimer",bx);dl.type="button";dl.onclick=function(){if(!dl.dataset.s){dl.dataset.s="1";dl.textContent="Confirmer la suppression ?";setTimeout(function(){if(dl.isConnected){delete dl.dataset.s;dl.textContent="🗑 Supprimer"}},4000);return}sh.remove();sxSave(o.tg,{d:1},"« "+o.n+" » supprimée")}}
 ov.appendChild(sh);if(isNew)setTimeout(function(){fN.focus()},80)}
 function sxTgOf(o){return o.ad?{ad:o.ad}:{o:o.o||o.n}}
 function sxTap(h){var pp=[Math.round(h.point.x/U+CX),Math.round(h.point.z/U+CZ)];if(!/plan Owen/.test(D.n||"")){sxHint("Les boutiques se modifient sur les niveaux « Cap 3000 · Niveau … (plan Owen) ».");return}
 if(sxMv){var t=sxMv;sxMv=null;sxSave(t.tg,{p:pp,l:D.n},"« "+t.n+" » déplacée");return}
-var best=null,bd=16;ptsW.forEach(function(q){if(q.k!=="shop")return;var d=Math.hypot(q.x-h.point.x,q.z-h.point.z);if(d<bd){bd=d;best=q}});
-if(!best){sxSheet({p:pp});return}var n=best.p.n;sxSheet({n:n,tg:sxTgOf(best.p)})}
+var onBlock=(typeof wallAt==="function"&&WG)?wallAt(h.point.x,h.point.z):true,best=null,bd=onBlock?9:3;ptsW.forEach(function(q){if(q.k!=="shop")return;var d=Math.hypot(q.x-h.point.x,q.z-h.point.z);if(d<bd){bd=d;best=q}});
+if(!best){sxSheet({p:pp});return}var n=best.p.n;sxSheet({n:n,tg:sxTgOf(best.p),pp:pp})}
 function sxList(){var old=ov.querySelector(".__wkL");if(old){old.remove();return}var pn=document.createElement("div");pn.className="__wkL";pn.innerHTML='<div class="h"><b>📋 Boutiques de la carte</b><button type="button" class="x" aria-label="Fermer">✕</button></div><input placeholder="Chercher une boutique…" spellcheck="false" autocomplete="off"><button type="button" class="ad">➕ Ajouter une boutique sur le plan</button><div class="l"></div>';ov.appendChild(pn);
 var inp=pn.querySelector("input"),L=pn.querySelector(".l");pn.querySelector(".x").onclick=function(){pn.remove()};inp.addEventListener("keydown",function(e){e.stopPropagation()});inp.addEventListener("keyup",function(e){e.stopPropagation()});
 pn.querySelector(".ad").onclick=function(){pn.remove();if(!sxM){sxM=true;w("sx").classList.add("on")}sxHint("➕ Touche l’endroit du plan où ajouter la boutique.")};
